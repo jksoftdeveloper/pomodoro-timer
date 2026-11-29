@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pomodoro">
+  <meta name="theme-color" content="#1a1a2e">
+  <meta name="description" content="A beautiful Pomodoro timer to boost your focus and productivity.">
+
+  <title>Pomodoro Timer</title>
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- iOS Icons -->
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <h1>🍅 Pomodoro</h1>
+      <button class="btn-icon" id="settingsBtn" aria-label="Settings">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Mode Tabs -->
+    <div class="tabs">
+      <button class="tab active" data-mode="work">Focus</button>
+      <button class="tab" data-mode="shortBreak">Short Break</button>
+      <button class="tab" data-mode="longBreak">Long Break</button>
+    </div>
+
+    <!-- Timer Display -->
+    <div class="timer-container">
+      <div class="timer-ring">
+        <svg class="progress-ring" viewBox="0 0 260 260">
+          <circle class="progress-ring__bg" cx="130" cy="130" r="120" />
+          <circle class="progress-ring__circle" cx="130" cy="130" r="120" />
+        </svg>
+        <div class="timer-display">
+          <span id="timerMinutes">25</span><span class="timer-colon">:</span><span id="timerSeconds">00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn-control btn-secondary" id="resetBtn" aria-label="Reset">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"></polyline>
+          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+        </svg>
+      </button>
+      <button class="btn-control btn-primary" id="startBtn">
+        <svg id="playIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+        <svg id="pauseIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" style="display:none">
+          <rect x="6" y="4" width="4" height="16"></rect>
+          <rect x="14" y="4" width="4" height="16"></rect>
+        </svg>
+      </button>
+      <button class="btn-control btn-secondary" id="skipBtn" aria-label="Skip">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 4 15 12 5 20 5 4" fill="currentColor"></polygon>
+          <line x1="19" y1="5" x2="19" y2="19"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Session Counter -->
+    <div class="session-info">
+      <div class="session-dots" id="sessionDots"></div>
+      <p class="session-label" id="sessionLabel">Session 1 of 4</p>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-value" id="todayFocus">0</span>
+        <span class="stat-label">Focus today</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="todayMinutes">0m</span>
+        <span class="stat-label">Minutes</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="streak">0</span>
+        <span class="stat-label">Day streak</span>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="settingsModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Settings</h2>
+          <button class="btn-icon" id="closeSettings" aria-label="Close">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="setting-group">
+            <label>Focus Duration</label>
+            <div class="stepper">
+              <button class="stepper-btn" data-setting="work" data-dir="-1">−</button>
+              <span class="stepper-value" id="workValue">25</span>
+              <span class="stepper-unit">min</span>
+              <button class="stepper-btn" data-setting="work" data-dir="1">+</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <label>Short Break</label>
+            <div class="stepper">
+              <button class="stepper-btn" data-setting="shortBreak" data-dir="-1">−</button>
+              <span class="stepper-value" id="shortBreakValue">5</span>
+              <span class="stepper-unit">min</span>
+              <button class="stepper-btn" data-setting="shortBreak" data-dir="1">+</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <label>Long Break</label>
+            <div class="stepper">
+              <button class="stepper-btn" data-setting="longBreak" data-dir="-1">−</button>
+              <span class="stepper-value" id="longBreakValue">15</span>
+              <span class="stepper-unit">min</span>
+              <button class="stepper-btn" data-setting="longBreak" data-dir="1">+</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <label>Sessions until long break</label>
+            <div class="stepper">
+              <button class="stepper-btn" data-setting="sessions" data-dir="-1">−</button>
+              <span class="stepper-value" id="sessionsValue">4</span>
+              <span class="stepper-unit"></span>
+              <button class="stepper-btn" data-setting="sessions" data-dir="1">+</button>
+            </div>
+          </div>
+          <div class="setting-group toggle-group">
+            <label>Sound</label>
+            <button class="toggle" id="soundToggle" data-on="true">
+              <span class="toggle-knob"></span>
+            </button>
+          </div>
+          <div class="setting-group toggle-group">
+            <label>Vibration</label>
+            <button class="toggle" id="vibrationToggle" data-on="true">
+              <span class="toggle-knob"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Install Banner -->
+    <div class="install-banner" id="installBanner" style="display:none">
+      <p>📲 Install this app on your phone!</p>
+      <div class="install-actions">
+        <button class="btn-install" id="installBtn">Install</button>
+        <button class="btn-dismiss" id="dismissInstall">Not now</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
