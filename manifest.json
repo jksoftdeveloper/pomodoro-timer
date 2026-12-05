@@ -1,7 +1,7 @@
 {
-  "name": "Pomodoro Timer",
-  "short_name": "Pomodoro",
-  "description": "A beautiful Pomodoro timer to boost your focus and productivity.",
+  "name": "HydraFocus",
+  "short_name": "HydraFocus",
+  "description": "A Pomodoro focus timer and water drinking tracker to boost your productivity and daily hydration.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",

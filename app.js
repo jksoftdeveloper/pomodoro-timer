@@ -1,4 +1,4 @@
-// ===== Pomodoro Timer & Water Tracker PWA =====
+// ===== HydraFocus - Pomodoro Timer & Water Tracker PWA =====
 
 (function () {
   'use strict';
@@ -326,9 +326,9 @@
     const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
     const secs = String(remainingSeconds % 60).padStart(2, '0');
     if (activeView === 'water' && !isRunning) {
-      document.title = `${waterStats.totalMl}/${settings.waterGoal} ml - Water Tracker`;
+      document.title = `${waterStats.totalMl}/${settings.waterGoal} ml - HydraFocus`;
     } else {
-      document.title = `${mins}:${secs} - Pomodoro`;
+      document.title = `${mins}:${secs} - HydraFocus`;
     }
   }
 
