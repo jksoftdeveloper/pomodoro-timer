@@ -8,10 +8,18 @@
   --accent-work: #e94560;
   --accent-short: #0ea5e9;
   --accent-long: #10b981;
+  --accent-water: #38bdf8;
+  --accent-water-deep: #0284c7;
   --accent-current: var(--accent-work);
   --ring-size: 260px;
   --safe-top: env(safe-area-inset-top, 20px);
   --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+
+@property --water-value {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
 }
 
 /* ===== Reset & Base ===== */
@@ -76,6 +84,102 @@ body {
   color: var(--text-primary);
 }
 
+:where(button, input):focus-visible {
+  outline: 2px solid var(--accent-water);
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* ===== Primary App Tabs ===== */
+.app-tabs {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 400px;
+  margin-bottom: 14px;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.app-tab {
+  position: relative;
+  flex: 1;
+  min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease;
+  border-radius: 10px 10px 0 0;
+}
+
+.app-tab:hover:not([aria-selected="true"]) {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.app-tab[aria-selected="true"] {
+  color: var(--text-primary);
+}
+
+.app-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 12% 0;
+  border-block-end: 3px solid var(--accent-current);
+  border-radius: 3px 3px 0 0;
+}
+
+.app-tab[data-view="water"][aria-selected="true"]::after {
+  border-block-end-color: var(--accent-water);
+}
+
+.app-tab-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
+.app-tab[data-view="water"] .app-tab-badge {
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent-water);
+}
+
+.main-content {
+  width: 100%;
+  max-width: 400px;
+}
+
+.panel-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
 /* ===== Tabs ===== */
 .tabs {
   display: flex;
@@ -83,7 +187,7 @@ body {
   background: rgba(255, 255, 255, 0.06);
   padding: 4px;
   border-radius: 14px;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   width: 100%;
   max-width: 400px;
 }
@@ -350,6 +454,20 @@ body {
   padding: 8px 24px 24px;
 }
 
+.settings-section-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  margin-top: 16px;
+  margin-bottom: 4px;
+}
+
+.settings-section-title:first-child {
+  margin-top: 4px;
+}
+
 .setting-group {
   display: flex;
   justify-content: space-between;
@@ -493,13 +611,371 @@ body {
   cursor: pointer;
 }
 
+/* ===== Water Tracker ===== */
+.water-ring-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-block: 8px 24px;
+}
+
+.progress-ring-wrapper {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+progress.water-progress-ring {
+  --size: var(--ring-size);
+  --thickness: 12px;
+  --track-color: rgba(255, 255, 255, 0.07);
+  --fill-color: var(--accent-water);
+  width: var(--size);
+  height: var(--size);
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--fill-color) calc(var(--water-value) * 1%),
+    var(--track-color) 0
+  );
+  background-clip: border-area;
+  border: var(--thickness) solid transparent;
+  background-origin: border-box;
+  transition: --water-value 0s ease-in-out;
+  filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.25));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  progress.water-progress-ring {
+    transition-duration: 0.45s;
+  }
+}
+
+progress.water-progress-ring[value="100"] {
+  --fill-color: var(--accent-long);
+  filter: drop-shadow(0 0 16px rgba(16, 185, 129, 0.35));
+}
+
+@media (forced-colors: active) {
+  progress.water-progress-ring {
+    forced-color-adjust: none;
+    --fill-color: CanvasText;
+    --track-color: Canvas;
+  }
+}
+
+@supports not (background-clip: border-area) {
+  progress.water-progress-ring {
+    mask-image: radial-gradient(
+      transparent calc(50% - var(--thickness)),
+      black calc(50% - var(--thickness) + 0.5px)
+    );
+    border: 0;
+  }
+}
+
+progress.water-progress-ring::-webkit-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.water-progress-ring::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+
+progress.water-progress-ring::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.water-progress-ring::slider-fill {
+  display: none;
+  background: none;
+}
+
+.water-ring-content {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.water-drop-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.water-amount-display {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 2.75rem;
+  font-weight: 600;
+  letter-spacing: -1.5px;
+  line-height: 1.1;
+}
+
+.water-unit {
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-inline-start: 4px;
+  letter-spacing: 0;
+}
+
+.water-goal-subtext {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.water-quick-add {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.water-add-btn {
+  min-block-size: 62px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: 16px;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  background: rgba(56, 189, 248, 0.08);
+  color: var(--text-primary);
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.water-add-btn:hover {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.water-add-btn:active {
+  transform: scale(0.96);
+}
+
+.water-add-primary {
+  background: linear-gradient(135deg, var(--accent-water), var(--accent-water-deep));
+  border-color: transparent;
+  box-shadow: 0 8px 24px rgba(14, 165, 233, 0.28);
+}
+
+.water-add-primary:hover {
+  background: linear-gradient(135deg, #5ccbfa, var(--accent-short));
+  border-color: transparent;
+}
+
+.water-add-amount {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.water-add-label {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.water-add-primary .water-add-label {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.water-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.water-action-btn {
+  flex: 1;
+  min-block-size: 40px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.water-action-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
+.water-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.water-action-danger:hover:not(:disabled) {
+  color: var(--accent-work);
+  border-color: rgba(233, 69, 96, 0.35);
+}
+
+.water-custom-form {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.water-custom-form[hidden] {
+  display: none;
+}
+
+.water-custom-input {
+  flex: 1;
+  min-block-size: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.95rem;
+}
+
+.water-custom-submit {
+  min-block-size: 44px;
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: none;
+  background: var(--accent-water-deep);
+  color: white;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.water-stats {
+  margin-bottom: 18px;
+}
+
+.water-stats .stat-value {
+  color: var(--accent-water);
+  font-size: 1.25rem;
+}
+
+.water-log-section {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+
+.water-log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.water-log-header h2 {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.water-log-count {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.water-log-empty {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  text-align: center;
+  padding: 8px 0;
+}
+
+.water-log-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.water-log-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.85rem;
+}
+
+.water-log-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.water-log-amount {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  color: var(--accent-water);
+}
+
+.water-log-time {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.water-log-remove {
+  min-width: 28px;
+  min-height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.water-log-remove:hover {
+  background: rgba(233, 69, 96, 0.15);
+  color: var(--accent-work);
+}
+
 /* ===== Responsive ===== */
 @media (max-height: 700px) {
   .timer-ring {
     --ring-size: 210px;
   }
+  progress.water-progress-ring {
+    --size: 210px;
+  }
   .timer-display {
     font-size: 3.2rem;
+  }
+  .water-amount-display {
+    font-size: 2.2rem;
   }
   .stats {
     gap: 8px;
@@ -512,6 +988,9 @@ body {
 @media (min-width: 500px) {
   .timer-ring {
     --ring-size: 300px;
+  }
+  progress.water-progress-ring {
+    --size: 280px;
   }
   .timer-display {
     font-size: 5rem;

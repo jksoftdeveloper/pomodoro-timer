@@ -1,4 +1,4 @@
-// ===== Pomodoro Timer PWA =====
+// ===== Pomodoro Timer & Water Tracker PWA =====
 
 (function () {
   'use strict';
@@ -11,10 +11,17 @@
     sessions: 4,
     sound: true,
     vibration: true,
+    waterGoal: 2000,
+    cupSize: 250,
+    waterReminder: true,
   };
+
+  const WATER_STATS_KEY = 'pomodoro_water_stats';
+  const WATER_STREAK_KEY = 'pomodoro_water_streak';
 
   // --- State ---
   let settings = loadSettings();
+  let activeView = 'timer'; // 'timer' | 'water'
   let mode = 'work'; // 'work' | 'shortBreak' | 'longBreak'
   let totalSeconds = settings.work * 60;
   let remainingSeconds = totalSeconds;
@@ -22,8 +29,19 @@
   let intervalId = null;
   let currentSession = 1;
   let todayStats = loadTodayStats();
+  let waterStats = loadWaterStats();
+  let waterStreakData = loadWaterStreakData();
+  let settingsSnapshot = null;
 
   // --- DOM References ---
+  const $header = document.querySelector('.header');
+  const $appTabsContainer = document.querySelector('.app-tabs');
+  const $mainContent = document.getElementById('mainContent');
+  const $appTabs = document.querySelectorAll('.app-tab');
+  const $tabPanels = document.querySelectorAll('.tab-panel');
+  const $timerTabBadge = document.getElementById('timerTabBadge');
+  const $waterTabBadge = document.getElementById('waterTabBadge');
+
   const $minutes = document.getElementById('timerMinutes');
   const $seconds = document.getElementById('timerSeconds');
   const $colon = document.querySelector('.timer-colon');
@@ -39,6 +57,26 @@
   const $todayFocus = document.getElementById('todayFocus');
   const $todayMinutes = document.getElementById('todayMinutes');
   const $streak = document.getElementById('streak');
+
+  const $waterProgress = document.getElementById('waterProgress');
+  const $waterCurrent = document.getElementById('waterCurrent');
+  const $waterSubtext = document.getElementById('waterSubtext');
+  const $waterCupBtn = document.getElementById('waterCupBtn');
+  const $waterCupBtnAmount = document.getElementById('waterCupBtnAmount');
+  const $waterAddButtons = document.querySelectorAll('.water-add-btn');
+  const $waterCustomToggle = document.getElementById('waterCustomToggle');
+  const $waterCustomForm = document.getElementById('waterCustomForm');
+  const $waterCustomInput = document.getElementById('waterCustomInput');
+  const $waterUndoBtn = document.getElementById('waterUndoBtn');
+  const $waterResetBtn = document.getElementById('waterResetBtn');
+  const $waterRemaining = document.getElementById('waterRemaining');
+  const $waterCups = document.getElementById('waterCups');
+  const $waterStreak = document.getElementById('waterStreak');
+  const $waterLogCount = document.getElementById('waterLogCount');
+  const $waterLogEmpty = document.getElementById('waterLogEmpty');
+  const $waterLogList = document.getElementById('waterLogList');
+  const $waterLiveRegion = document.getElementById('waterLiveRegion');
+
   const $settingsBtn = document.getElementById('settingsBtn');
   const $settingsModal = document.getElementById('settingsModal');
   const $closeSettings = document.getElementById('closeSettings');
@@ -48,6 +86,24 @@
 
   // Ring circumference
   const CIRCUMFERENCE = 2 * Math.PI * 120; // radius=120
+
+  // --- Date Helpers (Local Calendar) ---
+  function formatLocalDate(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function getTodayKey() {
+    return formatLocalDate(new Date());
+  }
+
+  function getYesterdayKey() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return formatLocalDate(d);
+  }
 
   // --- Persistence ---
   function loadSettings() {
@@ -61,10 +117,6 @@
 
   function saveSettings() {
     localStorage.setItem('pomodoro_settings', JSON.stringify(settings));
-  }
-
-  function getTodayKey() {
-    return new Date().toISOString().slice(0, 10);
   }
 
   function loadTodayStats() {
@@ -89,9 +141,8 @@
       if (saved) {
         const s = JSON.parse(saved);
         const today = getTodayKey();
-        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-        if (s.lastDate === today) return s.count;
-        if (s.lastDate === yesterday) return s.count; // will increment on next focus
+        const yesterday = getYesterdayKey();
+        if (s.lastDate === today || s.lastDate === yesterday) return s.count;
         return 0;
       }
     } catch {}
@@ -102,8 +153,8 @@
     try {
       const today = getTodayKey();
       const saved = localStorage.getItem('pomodoro_streak');
-      let streakData = saved ? JSON.parse(saved) : { count: 0, lastDate: '' };
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      const streakData = saved ? JSON.parse(saved) : { count: 0, lastDate: '' };
+      const yesterday = getYesterdayKey();
 
       if (streakData.lastDate === today) {
         // already counted today
@@ -119,12 +170,130 @@
     } catch {}
   }
 
+  function loadWaterStats() {
+    try {
+      const saved = localStorage.getItem(WATER_STATS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.date === getTodayKey() && Array.isArray(parsed.entries)) {
+          const totalMl = parsed.entries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
+          return { date: parsed.date, totalMl, entries: parsed.entries };
+        }
+      }
+    } catch {}
+    return { date: getTodayKey(), totalMl: 0, entries: [] };
+  }
+
+  function saveWaterStats() {
+    waterStats.date = getTodayKey();
+    localStorage.setItem(WATER_STATS_KEY, JSON.stringify(waterStats));
+  }
+
+  function loadWaterStreakData() {
+    try {
+      const saved = localStorage.getItem(WATER_STREAK_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          count: Number(parsed.count) || 0,
+          lastDate: parsed.lastDate || '',
+          prevCount: Number(parsed.prevCount) || 0,
+          prevLastDate: parsed.prevLastDate || '',
+        };
+      }
+    } catch {}
+    return { count: 0, lastDate: '', prevCount: 0, prevLastDate: '' };
+  }
+
+  function saveWaterStreakData() {
+    localStorage.setItem(WATER_STREAK_KEY, JSON.stringify(waterStreakData));
+  }
+
+  function getDisplayedWaterStreak() {
+    const today = getTodayKey();
+    const yesterday = getYesterdayKey();
+    if (waterStreakData.lastDate === today || waterStreakData.lastDate === yesterday) {
+      return waterStreakData.count;
+    }
+    return 0;
+  }
+
+  function syncWaterStreakForTotal() {
+    const today = getTodayKey();
+    const yesterday = getYesterdayKey();
+    const goalMet = waterStats.totalMl >= settings.waterGoal;
+
+    if (goalMet) {
+      if (waterStreakData.lastDate !== today) {
+        waterStreakData.prevCount = waterStreakData.count;
+        waterStreakData.prevLastDate = waterStreakData.lastDate;
+        if (waterStreakData.lastDate === yesterday || waterStreakData.lastDate === '') {
+          waterStreakData.count = (Number(waterStreakData.count) || 0) + 1;
+        } else {
+          waterStreakData.count = 1;
+        }
+        waterStreakData.lastDate = today;
+        saveWaterStreakData();
+      }
+    } else if (waterStreakData.lastDate === today) {
+      waterStreakData.count = waterStreakData.prevCount || 0;
+      waterStreakData.lastDate = waterStreakData.prevLastDate || '';
+      saveWaterStreakData();
+    }
+  }
+
+  function ensureCurrentDay() {
+    const today = getTodayKey();
+    if (waterStats.date !== today) {
+      waterStats = { date: today, totalMl: 0, entries: [] };
+      saveWaterStats();
+    }
+    if (todayStats.date !== today) {
+      todayStats = { date: today, focus: 0, minutes: 0, streak: getStreak() };
+      saveTodayStats();
+      updateStatsUI();
+    }
+  }
+
+  // --- Primary View Tabs ---
+  function setActiveView(view, { focusTab = false } = {}) {
+    if (view !== 'timer' && view !== 'water') return;
+    activeView = view;
+
+    $appTabs.forEach((tab) => {
+      const isSelected = tab.dataset.view === view;
+      tab.setAttribute('aria-selected', String(isSelected));
+      tab.tabIndex = isSelected ? 0 : -1;
+      if (isSelected && focusTab) {
+        tab.focus();
+      }
+    });
+
+    $tabPanels.forEach((panel) => {
+      const isSelected = panel.id === `panel-${view}`;
+      panel.hidden = isSelected ? false : 'until-found';
+    });
+
+    updateDocumentTitle();
+  }
+
+  function updateDocumentTitle() {
+    const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
+    const secs = String(remainingSeconds % 60).padStart(2, '0');
+    if (activeView === 'water' && !isRunning) {
+      document.title = `${waterStats.totalMl}/${settings.waterGoal} ml - Water Tracker`;
+    } else {
+      document.title = `${mins}:${secs} - Pomodoro`;
+    }
+  }
+
   // --- Timer Logic ---
   function startTimer() {
     if (isRunning) return;
     isRunning = true;
     updatePlayPauseUI();
     $colon.classList.remove('blink');
+    updateDisplay();
 
     intervalId = setInterval(() => {
       remainingSeconds--;
@@ -133,6 +302,7 @@
         clearInterval(intervalId);
         intervalId = null;
         isRunning = false;
+        updatePlayPauseUI();
         updateDisplay();
         onTimerComplete();
         return;
@@ -148,6 +318,7 @@
     intervalId = null;
     updatePlayPauseUI();
     $colon.classList.add('blink');
+    updateDisplay();
   }
 
   function resetTimer() {
@@ -164,18 +335,16 @@
   }
 
   function onTimerComplete() {
-    // Play sound
+    ensureCurrentDay();
+
     if (settings.sound) playAlarm();
 
-    // Vibrate
     if (settings.vibration && navigator.vibrate) {
       navigator.vibrate([200, 100, 200, 100, 200]);
     }
 
-    // Send notification
     sendNotification();
 
-    // Update stats if focus session completed
     if (mode === 'work') {
       todayStats.focus++;
       todayStats.minutes += settings.work;
@@ -184,7 +353,6 @@
       updateStatsUI();
     }
 
-    // Auto-advance after a short pause
     setTimeout(() => advanceMode(), 1500);
   }
 
@@ -212,11 +380,8 @@
     totalSeconds = settings[mode] * 60;
     remainingSeconds = totalSeconds;
 
-    // Update body class for colors
     document.body.className = `mode-${mode}`;
-
-    // Update tabs
-    $tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.mode === mode));
+    $tabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.mode === mode));
 
     updateDisplay();
     updateSessionDots();
@@ -226,34 +391,44 @@
   function updateDisplay() {
     const mins = Math.floor(remainingSeconds / 60);
     const secs = remainingSeconds % 60;
-    $minutes.textContent = String(mins).padStart(2, '0');
-    $seconds.textContent = String(secs).padStart(2, '0');
+    const formattedMins = String(mins).padStart(2, '0');
+    const formattedSecs = String(secs).padStart(2, '0');
 
-    // Update progress ring
-    const progress = remainingSeconds / totalSeconds;
+    $minutes.textContent = formattedMins;
+    $seconds.textContent = formattedSecs;
+
+    const progress = totalSeconds > 0 ? remainingSeconds / totalSeconds : 0;
     const offset = CIRCUMFERENCE * (1 - progress);
     $progressCircle.style.strokeDasharray = CIRCUMFERENCE;
     $progressCircle.style.strokeDashoffset = offset;
 
-    // Update title
-    document.title = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} - Pomodoro`;
+    if (isRunning) {
+      $timerTabBadge.textContent = `${formattedMins}:${formattedSecs}`;
+      $timerTabBadge.hidden = false;
+    } else {
+      $timerTabBadge.hidden = true;
+    }
+
+    updateDocumentTitle();
   }
 
   function updatePlayPauseUI() {
     $playIcon.style.display = isRunning ? 'none' : 'block';
     $pauseIcon.style.display = isRunning ? 'block' : 'none';
+    $startBtn.setAttribute('aria-label', isRunning ? 'Pause timer' : 'Start timer');
   }
 
   function updateSessionDots() {
-    const dots = [];
+    const nodes = [];
     for (let i = 1; i <= settings.sessions; i++) {
-      let cls = 'session-dot';
-      if (i < currentSession) cls += ' completed';
-      else if (i === currentSession && mode === 'work') cls += ' current';
-      else if (i === currentSession && mode !== 'work') cls += ' completed';
-      dots.push(`<div class="${cls}"></div>`);
+      const dot = document.createElement('div');
+      dot.className = 'session-dot';
+      if (i < currentSession) dot.classList.add('completed');
+      else if (i === currentSession && mode === 'work') dot.classList.add('current');
+      else if (i === currentSession && mode !== 'work') dot.classList.add('completed');
+      nodes.push(dot);
     }
-    $sessionDots.innerHTML = dots.join('');
+    $sessionDots.replaceChildren(...nodes);
     $sessionLabel.textContent = `Session ${currentSession} of ${settings.sessions}`;
   }
 
@@ -263,12 +438,156 @@
     $streak.textContent = todayStats.streak;
   }
 
+  // --- Water Tracker Logic ---
+  function announceWater(message) {
+    $waterLiveRegion.textContent = '';
+    requestAnimationFrame(() => {
+      $waterLiveRegion.textContent = message;
+    });
+  }
+
+  function formatEntryTime(timestamp) {
+    return new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function addWater(amount) {
+    const parsed = Math.round(Number(amount));
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+
+    ensureCurrentDay();
+    const prevGoalMet = waterStats.totalMl >= settings.waterGoal;
+
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      amount: parsed,
+      timestamp: Date.now(),
+    };
+    waterStats.entries.push(entry);
+    waterStats.totalMl += parsed;
+
+    saveWaterStats();
+    syncWaterStreakForTotal();
+    renderWaterUI();
+
+    if (settings.vibration && navigator.vibrate) {
+      navigator.vibrate(waterStats.totalMl >= settings.waterGoal && !prevGoalMet ? [80, 60, 120] : 25);
+    }
+
+    const goalReachedNote =
+      !prevGoalMet && waterStats.totalMl >= settings.waterGoal ? ' Daily goal reached!' : '';
+    announceWater(`Added ${parsed} ml. Total ${waterStats.totalMl} of ${settings.waterGoal} ml.${goalReachedNote}`);
+  }
+
+  function undoLastWater() {
+    ensureCurrentDay();
+    if (waterStats.entries.length === 0) return;
+    const removed = waterStats.entries.pop();
+    waterStats.totalMl = Math.max(0, waterStats.totalMl - removed.amount);
+    saveWaterStats();
+    syncWaterStreakForTotal();
+    renderWaterUI();
+    announceWater(`Removed ${removed.amount} ml. Total ${waterStats.totalMl} ml.`);
+  }
+
+  function removeWaterEntry(id) {
+    ensureCurrentDay();
+    const index = waterStats.entries.findIndex((entry) => entry.id === id);
+    if (index === -1) return;
+    const [removed] = waterStats.entries.splice(index, 1);
+    waterStats.totalMl = Math.max(0, waterStats.totalMl - removed.amount);
+    saveWaterStats();
+    syncWaterStreakForTotal();
+    renderWaterUI();
+    announceWater(`Removed ${removed.amount} ml entry. Total ${waterStats.totalMl} ml.`);
+  }
+
+  function resetWaterToday() {
+    ensureCurrentDay();
+    if (waterStats.entries.length === 0) return;
+    waterStats.entries = [];
+    waterStats.totalMl = 0;
+    saveWaterStats();
+    syncWaterStreakForTotal();
+    renderWaterUI();
+    announceWater('Cleared today water intake.');
+  }
+
+  function renderWaterUI() {
+    const goal = settings.waterGoal;
+    const total = waterStats.totalMl;
+    const rawPct = goal > 0 ? Math.round((total / goal) * 100) : 0;
+    const clampedPct = Math.min(100, Math.max(0, rawPct));
+    const remaining = Math.max(0, goal - total);
+
+    // Update progress ring
+    $waterProgress.setAttribute('value', String(clampedPct));
+    $waterProgress.value = clampedPct;
+    $waterProgress.style.setProperty('--water-value', String(clampedPct));
+    $waterProgress.setAttribute('aria-valuetext', `${total} of ${goal} ml (${rawPct}%)`);
+
+    // Update ring center text
+    $waterCurrent.textContent = String(total);
+    $waterSubtext.textContent =
+      remaining === 0 ? `Goal reached! (${rawPct}%)` : `of ${goal} ml (${rawPct}%)`;
+
+    // Update tab badge
+    $waterTabBadge.textContent = `${rawPct}%`;
+
+    // Update cup quick-add button to reflect configured default glass size
+    $waterCupBtn.dataset.amount = String(settings.cupSize);
+    $waterCupBtnAmount.textContent = `+${settings.cupSize}`;
+
+    // Update stats
+    $waterRemaining.textContent = remaining === 0 ? 'Done!' : `${remaining} ml`;
+    $waterCups.textContent = String(waterStats.entries.length);
+    $waterStreak.textContent = String(getDisplayedWaterStreak());
+
+    // Update action buttons
+    const hasEntries = waterStats.entries.length > 0;
+    $waterUndoBtn.disabled = !hasEntries;
+    $waterResetBtn.disabled = !hasEntries;
+
+    // Render log
+    const count = waterStats.entries.length;
+    $waterLogCount.textContent = `${count} ${count === 1 ? 'entry' : 'entries'}`;
+    $waterLogEmpty.hidden = hasEntries;
+
+    const items = waterStats.entries.toReversed().map((entry) => {
+      const li = document.createElement('li');
+      li.className = 'water-log-item';
+
+      const info = document.createElement('div');
+      info.className = 'water-log-info';
+
+      const amountSpan = document.createElement('span');
+      amountSpan.className = 'water-log-amount';
+      amountSpan.textContent = `+${entry.amount} ml`;
+
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'water-log-time';
+      timeSpan.textContent = formatEntryTime(entry.timestamp);
+
+      info.append(amountSpan, timeSpan);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'water-log-remove';
+      removeBtn.dataset.entryId = entry.id;
+      removeBtn.setAttribute('aria-label', `Remove ${entry.amount} ml logged at ${timeSpan.textContent}`);
+      removeBtn.textContent = '×';
+
+      li.append(info, removeBtn);
+      return li;
+    });
+
+    $waterLogList.replaceChildren(...items);
+    updateDocumentTitle();
+  }
+
   // --- Sound ---
   function playAlarm() {
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
-
-      // Play a pleasant 3-tone chime
       const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
       notes.forEach((freq, i) => {
         const osc = ctx.createOscillator();
@@ -295,8 +614,11 @@
       shortBreak: '☕ Break is over!',
       longBreak: '🎉 Long break is over!',
     };
+    const workBody = settings.waterReminder
+      ? 'Great work! Take a break and drink some water. 💧'
+      : 'Great work! Take a short break.';
     const bodies = {
-      work: 'Great work! Take a short break.',
+      work: workBody,
       shortBreak: 'Ready to focus again?',
       longBreak: "Let's get back to work!",
     };
@@ -316,20 +638,53 @@
 
   // --- Settings Modal ---
   function openSettings() {
-    // Sync UI with current settings
+    settingsSnapshot = {
+      work: settings.work,
+      shortBreak: settings.shortBreak,
+      longBreak: settings.longBreak,
+      sessions: settings.sessions,
+    };
+
     document.getElementById('workValue').textContent = settings.work;
     document.getElementById('shortBreakValue').textContent = settings.shortBreak;
     document.getElementById('longBreakValue').textContent = settings.longBreak;
     document.getElementById('sessionsValue').textContent = settings.sessions;
+    document.getElementById('waterGoalValue').textContent = settings.waterGoal;
+    document.getElementById('cupSizeValue').textContent = settings.cupSize;
     document.getElementById('soundToggle').dataset.on = settings.sound;
     document.getElementById('vibrationToggle').dataset.on = settings.vibration;
+    document.getElementById('waterReminderToggle').dataset.on = settings.waterReminder;
+
+    $header.inert = true;
+    $appTabsContainer.inert = true;
+    $mainContent.inert = true;
+    $installBanner.inert = true;
     $settingsModal.classList.add('open');
+    $closeSettings.focus();
   }
 
   function closeSettingsModal() {
     $settingsModal.classList.remove('open');
-    // Apply new settings and reset timer
-    resetTimer();
+    $header.inert = false;
+    $appTabsContainer.inert = false;
+    $mainContent.inert = false;
+    $installBanner.inert = false;
+
+    const timerSettingsChanged =
+      settingsSnapshot &&
+      (settingsSnapshot.work !== settings.work ||
+        settingsSnapshot.shortBreak !== settings.shortBreak ||
+        settingsSnapshot.longBreak !== settings.longBreak ||
+        settingsSnapshot.sessions !== settings.sessions);
+
+    if (timerSettingsChanged) {
+      resetTimer();
+      updateSessionDots();
+    }
+
+    syncWaterStreakForTotal();
+    renderWaterUI();
+    $settingsBtn.focus();
   }
 
   // --- PWA Install ---
@@ -342,6 +697,34 @@
   });
 
   // --- Event Listeners ---
+  // App View Tabs
+  $appTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => {
+      setActiveView(tab.dataset.view);
+    });
+
+    tab.addEventListener('keydown', (e) => {
+      let nextIndex = null;
+      if (e.key === 'ArrowRight') nextIndex = (index + 1) % $appTabs.length;
+      else if (e.key === 'ArrowLeft') nextIndex = (index - 1 + $appTabs.length) % $appTabs.length;
+      else if (e.key === 'Home') nextIndex = 0;
+      else if (e.key === 'End') nextIndex = $appTabs.length - 1;
+
+      if (nextIndex !== null) {
+        e.preventDefault();
+        setActiveView($appTabs[nextIndex].dataset.view, { focusTab: true });
+      }
+    });
+  });
+
+  $tabPanels.forEach((panel) => {
+    panel.addEventListener('beforematch', () => {
+      const view = panel.id.replace('panel-', '');
+      setActiveView(view);
+    });
+  });
+
+  // Timer Controls
   $startBtn.addEventListener('click', () => {
     if (isRunning) {
       pauseTimer();
@@ -354,13 +737,52 @@
   $resetBtn.addEventListener('click', resetTimer);
   $skipBtn.addEventListener('click', skipToNext);
 
-  $tabs.forEach(tab => {
+  $tabs.forEach((tab) => {
     tab.addEventListener('click', () => {
       setMode(tab.dataset.mode);
       if (tab.dataset.mode === 'work') currentSession = 1;
     });
   });
 
+  // Water Controls
+  $waterAddButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      addWater(btn.dataset.amount);
+    });
+  });
+
+  $waterCustomToggle.addEventListener('click', () => {
+    const isExpanded = $waterCustomToggle.getAttribute('aria-expanded') === 'true';
+    const nextExpanded = !isExpanded;
+    $waterCustomToggle.setAttribute('aria-expanded', String(nextExpanded));
+    $waterCustomForm.hidden = !nextExpanded;
+    if (nextExpanded) {
+      $waterCustomInput.focus();
+    }
+  });
+
+  $waterCustomForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const amount = Number($waterCustomInput.value);
+    if (Number.isFinite(amount) && amount >= 10 && amount <= 3000) {
+      addWater(amount);
+      $waterCustomInput.value = '';
+      $waterCustomForm.hidden = true;
+      $waterCustomToggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  $waterUndoBtn.addEventListener('click', undoLastWater);
+  $waterResetBtn.addEventListener('click', resetWaterToday);
+
+  $waterLogList.addEventListener('click', (e) => {
+    const removeBtn = e.target.closest('.water-log-remove');
+    if (removeBtn) {
+      removeWaterEntry(removeBtn.dataset.entryId);
+    }
+  });
+
+  // Settings Modal Listeners
   $settingsBtn.addEventListener('click', openSettings);
   $closeSettings.addEventListener('click', closeSettingsModal);
   $settingsModal.addEventListener('click', (e) => {
@@ -368,20 +790,26 @@
   });
 
   // Stepper buttons
-  document.querySelectorAll('.stepper-btn').forEach(btn => {
+  document.querySelectorAll('.stepper-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const setting = btn.dataset.setting;
-      const dir = parseInt(btn.dataset.dir);
+      const delta = parseInt(btn.dataset.dir, 10);
       const limits = {
         work: [1, 90],
         shortBreak: [1, 30],
         longBreak: [1, 60],
         sessions: [1, 10],
+        waterGoal: [500, 5000],
+        cupSize: [50, 1000],
       };
       const [min, max] = limits[setting];
-      settings[setting] = Math.min(max, Math.max(min, settings[setting] + dir));
+      settings[setting] = Math.min(max, Math.max(min, settings[setting] + delta));
       document.getElementById(`${setting}Value`).textContent = settings[setting];
       saveSettings();
+      if (setting === 'waterGoal' || setting === 'cupSize') {
+        syncWaterStreakForTotal();
+        renderWaterUI();
+      }
     });
   });
 
@@ -395,6 +823,12 @@
   document.getElementById('vibrationToggle').addEventListener('click', function () {
     settings.vibration = this.dataset.on !== 'true';
     this.dataset.on = settings.vibration;
+    saveSettings();
+  });
+
+  document.getElementById('waterReminderToggle').addEventListener('click', function () {
+    settings.waterReminder = this.dataset.on !== 'true';
+    this.dataset.on = settings.waterReminder;
     saveSettings();
   });
 
@@ -416,22 +850,43 @@
 
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
-    if (e.code === 'Space') {
+    if (e.key === 'Escape' && $settingsModal.classList.contains('open')) {
       e.preventDefault();
-      isRunning ? pauseTimer() : startTimer();
-    } else if (e.code === 'KeyR') {
-      resetTimer();
-    } else if (e.code === 'KeyS') {
-      skipToNext();
+      closeSettingsModal();
+      return;
+    }
+
+    if ($settingsModal.classList.contains('open')) return;
+    if (e.target.closest('input, textarea, select')) return;
+
+    if (activeView === 'timer') {
+      if (e.code === 'Space') {
+        if (e.target.closest('button')) return;
+        e.preventDefault();
+        isRunning ? pauseTimer() : startTimer();
+      } else if (e.code === 'KeyR') {
+        resetTimer();
+      } else if (e.code === 'KeyS') {
+        skipToNext();
+      }
+    }
+  });
+
+  // Refresh day boundary on return to tab
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      ensureCurrentDay();
+      renderWaterUI();
     }
   });
 
   // --- Initialize ---
   document.body.className = `mode-${mode}`;
+  setActiveView('timer');
   updateDisplay();
   updateSessionDots();
   updateStatsUI();
+  renderWaterUI();
 
   // Register Service Worker
   if ('serviceWorker' in navigator) {

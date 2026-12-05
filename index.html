@@ -14,7 +14,8 @@
   <!-- PWA Manifest -->
   <link rel="manifest" href="manifest.json">
 
-  <!-- iOS Icons -->
+  <!-- Icons -->
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
 
   <!-- Fonts -->
@@ -29,139 +30,286 @@
     <!-- Header -->
     <header class="header">
       <h1>🍅 Pomodoro</h1>
-      <button class="btn-icon" id="settingsBtn" aria-label="Settings">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <button type="button" class="btn-icon" id="settingsBtn" aria-label="Settings">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"></circle>
           <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
         </svg>
       </button>
     </header>
 
-    <!-- Mode Tabs -->
-    <div class="tabs">
-      <button class="tab active" data-mode="work">Focus</button>
-      <button class="tab" data-mode="shortBreak">Short Break</button>
-      <button class="tab" data-mode="longBreak">Long Break</button>
+    <!-- Primary View Tabs -->
+    <div class="app-tabs" role="tablist" aria-label="App sections">
+      <button type="button" class="app-tab" role="tab" id="tab-timer" aria-selected="true" tabindex="0" data-view="timer">
+        <span aria-hidden="true">⏱️</span>
+        <span>Timer</span>
+        <span class="app-tab-badge" id="timerTabBadge" hidden></span>
+      </button>
+      <button type="button" class="app-tab" role="tab" id="tab-water" aria-selected="false" tabindex="-1" data-view="water">
+        <span aria-hidden="true">💧</span>
+        <span>Water</span>
+        <span class="app-tab-badge" id="waterTabBadge">0%</span>
+      </button>
     </div>
 
-    <!-- Timer Display -->
-    <div class="timer-container">
-      <div class="timer-ring">
-        <svg class="progress-ring" viewBox="0 0 260 260">
-          <circle class="progress-ring__bg" cx="130" cy="130" r="120" />
-          <circle class="progress-ring__circle" cx="130" cy="130" r="120" />
-        </svg>
-        <div class="timer-display">
-          <span id="timerMinutes">25</span><span class="timer-colon">:</span><span id="timerSeconds">00</span>
+    <main class="main-content" id="mainContent">
+      <!-- Pomodoro Timer Panel -->
+      <div class="tab-panel" id="panel-timer" role="tabpanel" aria-labelledby="tab-timer">
+        <div class="panel-inner">
+          <!-- Mode Tabs -->
+          <div class="tabs">
+            <button type="button" class="tab active" data-mode="work">Focus</button>
+            <button type="button" class="tab" data-mode="shortBreak">Short Break</button>
+            <button type="button" class="tab" data-mode="longBreak">Long Break</button>
+          </div>
+
+          <!-- Timer Display -->
+          <div class="timer-container">
+            <div class="timer-ring">
+              <svg class="progress-ring" viewBox="0 0 260 260" aria-hidden="true">
+                <circle class="progress-ring__bg" cx="130" cy="130" r="120" />
+                <circle class="progress-ring__circle" cx="130" cy="130" r="120" />
+              </svg>
+              <div class="timer-display">
+                <span id="timerMinutes">25</span><span class="timer-colon">:</span><span id="timerSeconds">00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="controls">
+            <button type="button" class="btn-control btn-secondary" id="resetBtn" aria-label="Reset">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="1 4 1 10 7 10"></polyline>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+              </svg>
+            </button>
+            <button type="button" class="btn-control btn-primary" id="startBtn" aria-label="Start timer">
+              <svg id="playIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <svg id="pauseIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" style="display:none" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16"></rect>
+                <rect x="14" y="4" width="4" height="16"></rect>
+              </svg>
+            </button>
+            <button type="button" class="btn-control btn-secondary" id="skipBtn" aria-label="Skip">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="5 4 15 12 5 20 5 4" fill="currentColor"></polygon>
+                <line x1="19" y1="5" x2="19" y2="19"></line>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Session Counter -->
+          <div class="session-info">
+            <div class="session-dots" id="sessionDots"></div>
+            <p class="session-label" id="sessionLabel">Session 1 of 4</p>
+          </div>
+
+          <!-- Stats -->
+          <div class="stats">
+            <div class="stat">
+              <span class="stat-value" id="todayFocus">0</span>
+              <span class="stat-label">Focus today</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" id="todayMinutes">0m</span>
+              <span class="stat-label">Minutes</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" id="streak">0</span>
+              <span class="stat-label">Day streak</span>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Controls -->
-    <div class="controls">
-      <button class="btn-control btn-secondary" id="resetBtn" aria-label="Reset">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="1 4 1 10 7 10"></polyline>
-          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-        </svg>
-      </button>
-      <button class="btn-control btn-primary" id="startBtn">
-        <svg id="playIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
-          <polygon points="5 3 19 12 5 21 5 3"></polygon>
-        </svg>
-        <svg id="pauseIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" style="display:none">
-          <rect x="6" y="4" width="4" height="16"></rect>
-          <rect x="14" y="4" width="4" height="16"></rect>
-        </svg>
-      </button>
-      <button class="btn-control btn-secondary" id="skipBtn" aria-label="Skip">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="5 4 15 12 5 20 5 4" fill="currentColor"></polygon>
-          <line x1="19" y1="5" x2="19" y2="19"></line>
-        </svg>
-      </button>
-    </div>
+      <!-- Water Tracker Panel -->
+      <div class="tab-panel" id="panel-water" role="tabpanel" aria-labelledby="tab-water" hidden="until-found">
+        <div class="panel-inner water-panel">
+          <!-- Water Progress Ring -->
+          <div class="water-ring-container">
+            <div class="progress-ring-wrapper">
+              <progress
+                id="waterProgress"
+                class="water-progress-ring"
+                value="0"
+                max="100"
+                aria-label="Daily water intake progress"
+                aria-valuetext="0 of 2000 ml (0%)"
+              ></progress>
+              <div class="water-ring-content" aria-hidden="true">
+                <span class="water-drop-icon">💧</span>
+                <div class="water-amount-display">
+                  <span id="waterCurrent">0</span><span class="water-unit">ml</span>
+                </div>
+                <div class="water-goal-subtext" id="waterSubtext">of 2000 ml (0%)</div>
+              </div>
+            </div>
+          </div>
 
-    <!-- Session Counter -->
-    <div class="session-info">
-      <div class="session-dots" id="sessionDots"></div>
-      <p class="session-label" id="sessionLabel">Session 1 of 4</p>
-    </div>
+          <!-- Quick Add Controls -->
+          <div class="water-quick-add" role="group" aria-label="Add water">
+            <button type="button" class="water-add-btn" data-amount="150">
+              <span class="water-add-amount">+150</span>
+              <span class="water-add-label">ml · Sip</span>
+            </button>
+            <button type="button" class="water-add-btn water-add-primary" id="waterCupBtn" data-amount="250">
+              <span class="water-add-amount" id="waterCupBtnAmount">+250</span>
+              <span class="water-add-label">ml · Glass</span>
+            </button>
+            <button type="button" class="water-add-btn" data-amount="500">
+              <span class="water-add-amount">+500</span>
+              <span class="water-add-label">ml · Bottle</span>
+            </button>
+          </div>
 
-    <!-- Stats -->
-    <div class="stats">
-      <div class="stat">
-        <span class="stat-value" id="todayFocus">0</span>
-        <span class="stat-label">Focus today</span>
+          <!-- Secondary Water Actions & Custom Form -->
+          <div class="water-actions">
+            <button type="button" class="water-action-btn" id="waterCustomToggle" aria-expanded="false" aria-controls="waterCustomForm">
+              + Custom
+            </button>
+            <button type="button" class="water-action-btn" id="waterUndoBtn" disabled>
+              Undo
+            </button>
+            <button type="button" class="water-action-btn water-action-danger" id="waterResetBtn" disabled>
+              Reset day
+            </button>
+          </div>
+
+          <form class="water-custom-form" id="waterCustomForm" hidden>
+            <label for="waterCustomInput" class="visually-hidden">Custom water amount in milliliters</label>
+            <input
+              type="number"
+              id="waterCustomInput"
+              class="water-custom-input"
+              min="10"
+              max="3000"
+              step="10"
+              placeholder="Amount (ml)"
+              inputmode="numeric"
+              required
+            >
+            <button type="submit" class="water-custom-submit">Add</button>
+          </form>
+
+          <!-- Water Stats -->
+          <div class="stats water-stats">
+            <div class="stat">
+              <span class="stat-value" id="waterRemaining">2000 ml</span>
+              <span class="stat-label">Remaining</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" id="waterCups">0</span>
+              <span class="stat-label">Drinks</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" id="waterStreak">0</span>
+              <span class="stat-label">Day streak</span>
+            </div>
+          </div>
+
+          <!-- Today's Drink Log -->
+          <section class="water-log-section" aria-labelledby="waterLogHeading">
+            <div class="water-log-header">
+              <h2 id="waterLogHeading">Today's Drinks</h2>
+              <span class="water-log-count" id="waterLogCount">0 entries</span>
+            </div>
+            <p class="water-log-empty" id="waterLogEmpty">Tap a button above to log your first glass of water.</p>
+            <ul class="water-log-list" id="waterLogList"></ul>
+          </section>
+
+          <div class="visually-hidden" id="waterLiveRegion" aria-live="polite" aria-atomic="true"></div>
+        </div>
       </div>
-      <div class="stat">
-        <span class="stat-value" id="todayMinutes">0m</span>
-        <span class="stat-label">Minutes</span>
-      </div>
-      <div class="stat">
-        <span class="stat-value" id="streak">0</span>
-        <span class="stat-label">Day streak</span>
-      </div>
-    </div>
+    </main>
 
     <!-- Settings Modal -->
-    <div class="modal-overlay" id="settingsModal">
+    <div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <div class="modal">
         <div class="modal-header">
-          <h2>Settings</h2>
-          <button class="btn-icon" id="closeSettings" aria-label="Close">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <h2 id="settingsModalTitle">Settings</h2>
+          <button type="button" class="btn-icon" id="closeSettings" aria-label="Close">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
           </button>
         </div>
         <div class="modal-body">
+          <h3 class="settings-section-title">Pomodoro Timer</h3>
           <div class="setting-group">
             <label>Focus Duration</label>
             <div class="stepper">
-              <button class="stepper-btn" data-setting="work" data-dir="-1">−</button>
+              <button type="button" class="stepper-btn" data-setting="work" data-dir="-1" aria-label="Decrease focus duration">−</button>
               <span class="stepper-value" id="workValue">25</span>
               <span class="stepper-unit">min</span>
-              <button class="stepper-btn" data-setting="work" data-dir="1">+</button>
+              <button type="button" class="stepper-btn" data-setting="work" data-dir="1" aria-label="Increase focus duration">+</button>
             </div>
           </div>
           <div class="setting-group">
             <label>Short Break</label>
             <div class="stepper">
-              <button class="stepper-btn" data-setting="shortBreak" data-dir="-1">−</button>
+              <button type="button" class="stepper-btn" data-setting="shortBreak" data-dir="-1" aria-label="Decrease short break duration">−</button>
               <span class="stepper-value" id="shortBreakValue">5</span>
               <span class="stepper-unit">min</span>
-              <button class="stepper-btn" data-setting="shortBreak" data-dir="1">+</button>
+              <button type="button" class="stepper-btn" data-setting="shortBreak" data-dir="1" aria-label="Increase short break duration">+</button>
             </div>
           </div>
           <div class="setting-group">
             <label>Long Break</label>
             <div class="stepper">
-              <button class="stepper-btn" data-setting="longBreak" data-dir="-1">−</button>
+              <button type="button" class="stepper-btn" data-setting="longBreak" data-dir="-1" aria-label="Decrease long break duration">−</button>
               <span class="stepper-value" id="longBreakValue">15</span>
               <span class="stepper-unit">min</span>
-              <button class="stepper-btn" data-setting="longBreak" data-dir="1">+</button>
+              <button type="button" class="stepper-btn" data-setting="longBreak" data-dir="1" aria-label="Increase long break duration">+</button>
             </div>
           </div>
           <div class="setting-group">
             <label>Sessions until long break</label>
             <div class="stepper">
-              <button class="stepper-btn" data-setting="sessions" data-dir="-1">−</button>
+              <button type="button" class="stepper-btn" data-setting="sessions" data-dir="-1" aria-label="Decrease sessions until long break">−</button>
               <span class="stepper-value" id="sessionsValue">4</span>
               <span class="stepper-unit"></span>
-              <button class="stepper-btn" data-setting="sessions" data-dir="1">+</button>
+              <button type="button" class="stepper-btn" data-setting="sessions" data-dir="1" aria-label="Increase sessions until long break">+</button>
             </div>
           </div>
           <div class="setting-group toggle-group">
             <label>Sound</label>
-            <button class="toggle" id="soundToggle" data-on="true">
+            <button type="button" class="toggle" id="soundToggle" data-on="true" aria-label="Sound">
               <span class="toggle-knob"></span>
             </button>
           </div>
           <div class="setting-group toggle-group">
             <label>Vibration</label>
-            <button class="toggle" id="vibrationToggle" data-on="true">
+            <button type="button" class="toggle" id="vibrationToggle" data-on="true" aria-label="Vibration">
+              <span class="toggle-knob"></span>
+            </button>
+          </div>
+
+          <h3 class="settings-section-title">Water Tracker</h3>
+          <div class="setting-group">
+            <label>Daily Water Goal</label>
+            <div class="stepper">
+              <button type="button" class="stepper-btn" data-setting="waterGoal" data-dir="-250" aria-label="Decrease daily water goal">−</button>
+              <span class="stepper-value" id="waterGoalValue">2000</span>
+              <span class="stepper-unit">ml</span>
+              <button type="button" class="stepper-btn" data-setting="waterGoal" data-dir="250" aria-label="Increase daily water goal">+</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <label>Default Glass Size</label>
+            <div class="stepper">
+              <button type="button" class="stepper-btn" data-setting="cupSize" data-dir="-50" aria-label="Decrease default glass size">−</button>
+              <span class="stepper-value" id="cupSizeValue">250</span>
+              <span class="stepper-unit">ml</span>
+              <button type="button" class="stepper-btn" data-setting="cupSize" data-dir="50" aria-label="Increase default glass size">+</button>
+            </div>
+          </div>
+          <div class="setting-group toggle-group">
+            <label>Remind on break</label>
+            <button type="button" class="toggle" id="waterReminderToggle" data-on="true" aria-label="Remind to drink water on break">
               <span class="toggle-knob"></span>
             </button>
           </div>
@@ -173,8 +321,8 @@
     <div class="install-banner" id="installBanner" style="display:none">
       <p>📲 Install this app on your phone!</p>
       <div class="install-actions">
-        <button class="btn-install" id="installBtn">Install</button>
-        <button class="btn-dismiss" id="dismissInstall">Not now</button>
+        <button type="button" class="btn-install" id="installBtn">Install</button>
+        <button type="button" class="btn-dismiss" id="dismissInstall">Not now</button>
       </div>
     </div>
   </div>
