@@ -149,6 +149,20 @@
             </div>
           </div>
 
+          <!-- Daytime Hydration Pace (10 AM - 8 PM) -->
+          <section class="water-pace-card" id="waterPaceCard" aria-labelledby="waterPaceHeading">
+            <div class="water-pace-top">
+              <span class="water-pace-title" id="waterPaceHeading">10 AM – 8 PM Pace</span>
+              <button type="button" class="water-target-btn" id="waterEditGoalBtn">
+                Target: <span id="waterTargetLabel">2000</span> ml ✎
+              </button>
+            </div>
+            <div class="water-pace-details">
+              <span class="water-pace-expected" id="waterPaceMessage">Expected by now: 0 ml</span>
+              <span class="water-pace-badge" id="waterPaceBadge">On track</span>
+            </div>
+          </section>
+
           <!-- Quick Add Controls -->
           <div class="water-quick-add" role="group" aria-label="Add water">
             <button type="button" class="water-add-btn" data-amount="150">
@@ -290,13 +304,24 @@
 
           <h3 class="settings-section-title">Water Tracker</h3>
           <div class="setting-group">
-            <label>Daily Water Goal</label>
+            <label for="waterGoalInput">Daily Total Required</label>
             <div class="stepper">
-              <button type="button" class="stepper-btn" data-setting="waterGoal" data-dir="-250" aria-label="Decrease daily water goal">−</button>
-              <span class="stepper-value" id="waterGoalValue">2000</span>
+              <button type="button" class="stepper-btn" data-setting="waterGoal" data-dir="-250" aria-label="Decrease daily total required">−</button>
+              <input
+                type="number"
+                id="waterGoalInput"
+                class="stepper-input"
+                min="250"
+                max="10000"
+                step="50"
+                value="2000"
+                inputmode="numeric"
+                aria-describedby="waterGoalRangeHint"
+              >
               <span class="stepper-unit">ml</span>
-              <button type="button" class="stepper-btn" data-setting="waterGoal" data-dir="250" aria-label="Increase daily water goal">+</button>
+              <button type="button" class="stepper-btn" data-setting="waterGoal" data-dir="250" aria-label="Increase daily total required">+</button>
             </div>
+            <span id="waterGoalRangeHint" class="visually-hidden">Enter between 250 and 10000 milliliters</span>
           </div>
           <div class="setting-group">
             <label>Default Glass Size</label>
@@ -308,6 +333,12 @@
             </div>
           </div>
           <div class="setting-group toggle-group">
+            <label>Daytime pace pop-up (10 AM–8 PM)</label>
+            <button type="button" class="toggle" id="waterPaceAlertsToggle" data-on="true" aria-label="Daytime pace pop-up alerts">
+              <span class="toggle-knob"></span>
+            </button>
+          </div>
+          <div class="setting-group toggle-group">
             <label>Remind on break</label>
             <button type="button" class="toggle" id="waterReminderToggle" data-on="true" aria-label="Remind to drink water on break">
               <span class="toggle-knob"></span>
@@ -315,6 +346,31 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- Hydration Pace Pop-up Notification -->
+    <div class="toast-region" role="region" aria-label="Hydration notifications">
+      <div id="waterReminderToast" class="water-toast" popover="manual" role="status">
+        <div class="water-toast-header">
+          <span class="water-toast-title">💧 Hydration check</span>
+          <button
+            type="button"
+            class="water-toast-close"
+            id="waterToastClose"
+            popovertarget="waterReminderToast"
+            popovertargetaction="hide"
+            aria-label="Dismiss hydration reminder"
+          >×</button>
+        </div>
+        <p class="water-toast-body" id="waterToastBody">
+          You're behind your daytime hydration schedule.
+        </p>
+        <div class="water-toast-actions">
+          <button type="button" class="water-toast-drink" id="waterToastDrinkBtn">Drink +250 ml</button>
+          <button type="button" class="water-toast-snooze" id="waterToastSnoozeBtn">Snooze 30m</button>
+        </div>
+      </div>
+      <div class="visually-hidden" id="waterToastLiveRegion" aria-live="polite" aria-atomic="true"></div>
     </div>
 
     <!-- Install Banner -->

@@ -1,5 +1,5 @@
 // Pomodoro Timer - Service Worker
-const CACHE_NAME = 'pomodoro-v2';
+const CACHE_NAME = 'pomodoro-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

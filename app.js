@@ -14,10 +14,16 @@
     waterGoal: 2000,
     cupSize: 250,
     waterReminder: true,
+    waterPaceAlerts: true,
   };
 
   const WATER_STATS_KEY = 'pomodoro_water_stats';
   const WATER_STREAK_KEY = 'pomodoro_water_streak';
+  const WATER_REMINDER_KEY = 'pomodoro_water_reminder';
+  const PACE_START_MIN = 10 * 60; // 10:00 AM
+  const PACE_END_MIN = 20 * 60; // 8:00 PM
+  const PACE_SPAN_MIN = PACE_END_MIN - PACE_START_MIN; // 600 minutes
+  const REMINDER_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes
 
   // --- State ---
   let settings = loadSettings();
@@ -31,7 +37,9 @@
   let todayStats = loadTodayStats();
   let waterStats = loadWaterStats();
   let waterStreakData = loadWaterStreakData();
+  let waterReminderState = loadWaterReminderState();
   let settingsSnapshot = null;
+  let lastSettingsTrigger = null;
 
   // --- DOM References ---
   const $header = document.querySelector('.header');
@@ -76,6 +84,19 @@
   const $waterLogEmpty = document.getElementById('waterLogEmpty');
   const $waterLogList = document.getElementById('waterLogList');
   const $waterLiveRegion = document.getElementById('waterLiveRegion');
+  const $waterPaceCard = document.getElementById('waterPaceCard');
+  const $waterEditGoalBtn = document.getElementById('waterEditGoalBtn');
+  const $waterTargetLabel = document.getElementById('waterTargetLabel');
+  const $waterPaceMessage = document.getElementById('waterPaceMessage');
+  const $waterPaceBadge = document.getElementById('waterPaceBadge');
+  const $waterGoalInput = document.getElementById('waterGoalInput');
+
+  const $waterReminderToast = document.getElementById('waterReminderToast');
+  const $waterToastBody = document.getElementById('waterToastBody');
+  const $waterToastClose = document.getElementById('waterToastClose');
+  const $waterToastDrinkBtn = document.getElementById('waterToastDrinkBtn');
+  const $waterToastSnoozeBtn = document.getElementById('waterToastSnoozeBtn');
+  const $waterToastLiveRegion = document.getElementById('waterToastLiveRegion');
 
   const $settingsBtn = document.getElementById('settingsBtn');
   const $settingsModal = document.getElementById('settingsModal');
@@ -209,6 +230,28 @@
     localStorage.setItem(WATER_STREAK_KEY, JSON.stringify(waterStreakData));
   }
 
+  function loadWaterReminderState() {
+    try {
+      const saved = localStorage.getItem(WATER_REMINDER_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.date === getTodayKey()) {
+          return {
+            date: parsed.date,
+            lastNotifiedAt: Number(parsed.lastNotifiedAt) || 0,
+            snoozedUntil: Number(parsed.snoozedUntil) || 0,
+          };
+        }
+      }
+    } catch {}
+    return { date: getTodayKey(), lastNotifiedAt: 0, snoozedUntil: 0 };
+  }
+
+  function saveWaterReminderState() {
+    waterReminderState.date = getTodayKey();
+    localStorage.setItem(WATER_REMINDER_KEY, JSON.stringify(waterReminderState));
+  }
+
   function getDisplayedWaterStreak() {
     const today = getTodayKey();
     const yesterday = getYesterdayKey();
@@ -247,6 +290,8 @@
     if (waterStats.date !== today) {
       waterStats = { date: today, totalMl: 0, entries: [] };
       saveWaterStats();
+      waterReminderState = { date: today, lastNotifiedAt: 0, snoozedUntil: 0 };
+      saveWaterReminderState();
     }
     if (todayStats.date !== today) {
       todayStats = { date: today, focus: 0, minutes: 0, streak: getStreak() };
@@ -476,6 +521,7 @@
     const goalReachedNote =
       !prevGoalMet && waterStats.totalMl >= settings.waterGoal ? ' Daily goal reached!' : '';
     announceWater(`Added ${parsed} ml. Total ${waterStats.totalMl} of ${settings.waterGoal} ml.${goalReachedNote}`);
+    checkHydrationReminder();
   }
 
   function undoLastWater() {
@@ -581,7 +627,159 @@
     });
 
     $waterLogList.replaceChildren(...items);
+    renderWaterPace();
     updateDocumentTitle();
+  }
+
+  // --- Daytime Proportional Hydration Pace (10 AM - 8 PM) ---
+  function getHydrationPace(now = new Date()) {
+    const currentMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    const beforeWindow = currentMin < PACE_START_MIN;
+    const afterWindow = currentMin > PACE_END_MIN;
+    const inWindow = !beforeWindow && !afterWindow;
+    const elapsedMin = Math.min(PACE_SPAN_MIN, Math.max(0, currentMin - PACE_START_MIN));
+    const proportion = elapsedMin / PACE_SPAN_MIN;
+    const expectedMl = Math.round(settings.waterGoal * proportion);
+    const deficitMl = Math.max(0, expectedMl - waterStats.totalMl);
+    const isBehind = inWindow && expectedMl > 0 && waterStats.totalMl < expectedMl;
+
+    return {
+      now,
+      inWindow,
+      beforeWindow,
+      afterWindow,
+      proportion,
+      expectedMl,
+      deficitMl,
+      isBehind,
+    };
+  }
+
+  function renderWaterPace(now = new Date()) {
+    const pace = getHydrationPace(now);
+    const goal = settings.waterGoal;
+    const total = waterStats.totalMl;
+
+    $waterTargetLabel.textContent = String(goal);
+    $waterPaceCard.classList.remove('is-behind', 'is-ontrack');
+
+    if (total >= goal) {
+      $waterPaceCard.classList.add('is-ontrack');
+      $waterPaceMessage.textContent = `Daily target met (${total} / ${goal} ml)`;
+      $waterPaceBadge.textContent = 'Goal met!';
+    } else if (pace.beforeWindow) {
+      $waterPaceMessage.textContent = `Starts at 10:00 AM · ${Math.round(goal / 10)} ml/hr`;
+      $waterPaceBadge.textContent = 'Upcoming';
+    } else if (pace.afterWindow) {
+      $waterPaceCard.classList.add('is-behind');
+      $waterPaceMessage.textContent = `8:00 PM target was ${goal} ml`;
+      $waterPaceBadge.textContent = `${goal - total} ml short`;
+    } else {
+      const timeLabel = pace.now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const pct = Math.round(pace.proportion * 100);
+      $waterPaceMessage.textContent = `Expected by ${timeLabel}: ${pace.expectedMl} ml (${pct}%)`;
+      if (pace.isBehind) {
+        $waterPaceCard.classList.add('is-behind');
+        $waterPaceBadge.textContent = `${pace.deficitMl} ml behind`;
+      } else {
+        const ahead = total - pace.expectedMl;
+        $waterPaceCard.classList.add('is-ontrack');
+        $waterPaceBadge.textContent = ahead > 0 ? `+${ahead} ml ahead` : 'On track';
+      }
+    }
+  }
+
+  function isToastOpen() {
+    if (typeof $waterReminderToast.matches === 'function') {
+      try {
+        return $waterReminderToast.matches(':popover-open');
+      } catch {}
+    }
+    return $waterReminderToast.classList.contains(':popover-open');
+  }
+
+  function showWaterToast() {
+    if (typeof $waterReminderToast.showPopover === 'function') {
+      if (!isToastOpen()) {
+        $waterReminderToast.showPopover();
+      }
+    } else {
+      $waterReminderToast.classList.add(':popover-open');
+    }
+  }
+
+  function hideWaterToast() {
+    if (typeof $waterReminderToast.hidePopover === 'function') {
+      if (isToastOpen()) {
+        $waterReminderToast.hidePopover();
+      }
+    } else {
+      $waterReminderToast.classList.remove(':popover-open');
+    }
+  }
+
+  function announceToast(message) {
+    if (typeof document.ariaNotify === 'function') {
+      document.ariaNotify(`${message} Actions available.`);
+      return;
+    }
+    $waterToastLiveRegion.textContent = '';
+    requestAnimationFrame(() => {
+      $waterToastLiveRegion.textContent = `${message} Actions available.`;
+    });
+  }
+
+  function sendHydrationBrowserNotification(bodyText) {
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+
+    new Notification('💧 Time to drink water', {
+      body: bodyText,
+      icon: 'icons/icon-192.png',
+      badge: 'icons/icon-192.png',
+      tag: 'hydration-pace-reminder',
+    });
+  }
+
+  function checkHydrationReminder({ force = false, now = new Date() } = {}) {
+    ensureCurrentDay();
+    const pace = getHydrationPace(now);
+    renderWaterPace(now);
+
+    if (!settings.waterPaceAlerts || !pace.isBehind) {
+      hideWaterToast();
+      return;
+    }
+
+    if ($settingsModal.classList.contains('open')) {
+      return;
+    }
+
+    const bodyText =
+      `You've had ${waterStats.totalMl} ml of ${settings.waterGoal} ml. ` +
+      `Expected by now (10 AM–8 PM pace): ${pace.expectedMl} ml (${pace.deficitMl} ml behind).`;
+    $waterToastBody.textContent = bodyText;
+    $waterToastDrinkBtn.textContent = `Drink +${settings.cupSize} ml`;
+
+    const nowMs = now.getTime();
+    const cooldownElapsed =
+      nowMs >= waterReminderState.snoozedUntil &&
+      nowMs - waterReminderState.lastNotifiedAt >= REMINDER_COOLDOWN_MS;
+
+    if (force || cooldownElapsed) {
+      showWaterToast();
+      announceToast(bodyText);
+      sendHydrationBrowserNotification(bodyText);
+      if (settings.sound) playAlarm();
+      waterReminderState.lastNotifiedAt = nowMs;
+      saveWaterReminderState();
+    }
+  }
+
+  function snoozeHydrationToast(durationMs = REMINDER_COOLDOWN_MS) {
+    waterReminderState.snoozedUntil = Date.now() + durationMs;
+    saveWaterReminderState();
+    hideWaterToast();
   }
 
   // --- Sound ---
@@ -637,7 +835,8 @@
   }
 
   // --- Settings Modal ---
-  function openSettings() {
+  function openSettings({ focusTarget = null, trigger = $settingsBtn } = {}) {
+    lastSettingsTrigger = trigger;
     settingsSnapshot = {
       work: settings.work,
       shortBreak: settings.shortBreak,
@@ -649,10 +848,12 @@
     document.getElementById('shortBreakValue').textContent = settings.shortBreak;
     document.getElementById('longBreakValue').textContent = settings.longBreak;
     document.getElementById('sessionsValue').textContent = settings.sessions;
-    document.getElementById('waterGoalValue').textContent = settings.waterGoal;
+    $waterGoalInput.value = String(settings.waterGoal);
+    $waterGoalInput.setCustomValidity('');
     document.getElementById('cupSizeValue').textContent = settings.cupSize;
     document.getElementById('soundToggle').dataset.on = settings.sound;
     document.getElementById('vibrationToggle').dataset.on = settings.vibration;
+    document.getElementById('waterPaceAlertsToggle').dataset.on = settings.waterPaceAlerts;
     document.getElementById('waterReminderToggle').dataset.on = settings.waterReminder;
 
     $header.inert = true;
@@ -660,10 +861,11 @@
     $mainContent.inert = true;
     $installBanner.inert = true;
     $settingsModal.classList.add('open');
-    $closeSettings.focus();
+    (focusTarget || $closeSettings).focus();
   }
 
   function closeSettingsModal() {
+    commitWaterGoalInput();
     $settingsModal.classList.remove('open');
     $header.inert = false;
     $appTabsContainer.inert = false;
@@ -684,7 +886,19 @@
 
     syncWaterStreakForTotal();
     renderWaterUI();
-    $settingsBtn.focus();
+    checkHydrationReminder();
+    (lastSettingsTrigger || $settingsBtn).focus();
+  }
+
+  function commitWaterGoalInput() {
+    const raw = Number($waterGoalInput.value);
+    const clamped = Number.isFinite(raw) ? Math.min(10000, Math.max(250, Math.round(raw))) : settings.waterGoal;
+    settings.waterGoal = clamped;
+    $waterGoalInput.value = String(clamped);
+    $waterGoalInput.setCustomValidity('');
+    saveSettings();
+    syncWaterStreakForTotal();
+    renderWaterUI();
   }
 
   // --- PWA Install ---
@@ -747,8 +961,33 @@
   // Water Controls
   $waterAddButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
+      requestNotificationPermission();
       addWater(btn.dataset.amount);
     });
+  });
+
+  $waterEditGoalBtn.addEventListener('click', () => {
+    openSettings({ focusTarget: $waterGoalInput, trigger: $waterEditGoalBtn });
+  });
+
+  $waterToastDrinkBtn.addEventListener('click', () => {
+    requestNotificationPermission();
+    addWater(settings.cupSize);
+    const pace = getHydrationPace();
+    if (pace.isBehind) {
+      snoozeHydrationToast();
+    } else {
+      hideWaterToast();
+    }
+  });
+
+  $waterToastClose.addEventListener('click', () => {
+    waterReminderState.snoozedUntil = Date.now() + REMINDER_COOLDOWN_MS;
+    saveWaterReminderState();
+  });
+
+  $waterToastSnoozeBtn.addEventListener('click', () => {
+    snoozeHydrationToast();
   });
 
   $waterCustomToggle.addEventListener('click', () => {
@@ -783,11 +1022,26 @@
   });
 
   // Settings Modal Listeners
-  $settingsBtn.addEventListener('click', openSettings);
+  $settingsBtn.addEventListener('click', () => openSettings({ trigger: $settingsBtn }));
   $closeSettings.addEventListener('click', closeSettingsModal);
   $settingsModal.addEventListener('click', (e) => {
     if (e.target === $settingsModal) closeSettingsModal();
   });
+
+  $waterGoalInput.addEventListener('input', () => {
+    const val = Number($waterGoalInput.value);
+    if (Number.isFinite(val) && val >= 250 && val <= 10000) {
+      $waterGoalInput.setCustomValidity('');
+      settings.waterGoal = Math.round(val);
+      saveSettings();
+      syncWaterStreakForTotal();
+      renderWaterUI();
+    } else {
+      $waterGoalInput.setCustomValidity('Enter a daily goal between 250 and 10000 ml.');
+    }
+  });
+
+  $waterGoalInput.addEventListener('blur', commitWaterGoalInput);
 
   // Stepper buttons
   document.querySelectorAll('.stepper-btn').forEach((btn) => {
@@ -799,12 +1053,17 @@
         shortBreak: [1, 30],
         longBreak: [1, 60],
         sessions: [1, 10],
-        waterGoal: [500, 5000],
+        waterGoal: [250, 10000],
         cupSize: [50, 1000],
       };
       const [min, max] = limits[setting];
       settings[setting] = Math.min(max, Math.max(min, settings[setting] + delta));
-      document.getElementById(`${setting}Value`).textContent = settings[setting];
+      if (setting === 'waterGoal') {
+        $waterGoalInput.value = String(settings.waterGoal);
+        $waterGoalInput.setCustomValidity('');
+      } else {
+        document.getElementById(`${setting}Value`).textContent = settings[setting];
+      }
       saveSettings();
       if (setting === 'waterGoal' || setting === 'cupSize') {
         syncWaterStreakForTotal();
@@ -824,6 +1083,17 @@
     settings.vibration = this.dataset.on !== 'true';
     this.dataset.on = settings.vibration;
     saveSettings();
+  });
+
+  document.getElementById('waterPaceAlertsToggle').addEventListener('click', function () {
+    settings.waterPaceAlerts = this.dataset.on !== 'true';
+    this.dataset.on = settings.waterPaceAlerts;
+    saveSettings();
+    if (settings.waterPaceAlerts) {
+      requestNotificationPermission();
+    } else {
+      hideWaterToast();
+    }
   });
 
   document.getElementById('waterReminderToggle').addEventListener('click', function () {
@@ -872,11 +1142,12 @@
     }
   });
 
-  // Refresh day boundary on return to tab
+  // Refresh day boundary & hydration pace on return to tab
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       ensureCurrentDay();
       renderWaterUI();
+      checkHydrationReminder();
     }
   });
 
@@ -887,6 +1158,11 @@
   updateSessionDots();
   updateStatsUI();
   renderWaterUI();
+  checkHydrationReminder();
+
+  setInterval(() => {
+    checkHydrationReminder();
+  }, 60 * 1000);
 
   // Register Service Worker
   if ('serviceWorker' in navigator) {

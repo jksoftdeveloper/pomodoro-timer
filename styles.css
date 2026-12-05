@@ -515,6 +515,24 @@ body {
   text-align: center;
 }
 
+.stepper-input {
+  width: 78px;
+  min-block-size: 36px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.stepper-input:user-invalid {
+  border-color: var(--accent-work);
+}
+
 .stepper-unit {
   font-size: 0.8rem;
   color: var(--text-secondary);
@@ -961,6 +979,211 @@ progress.water-progress-ring::slider-fill {
 .water-log-remove:hover {
   background: rgba(233, 69, 96, 0.15);
   color: var(--accent-work);
+}
+
+/* ===== Daytime Hydration Pace Card ===== */
+.water-pace-card {
+  width: 100%;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.water-pace-card.is-behind {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.water-pace-card.is-ontrack {
+  background: rgba(16, 185, 129, 0.09);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.water-pace-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.water-pace-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+.water-target-btn {
+  min-block-size: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--accent-water);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.water-target-btn:hover {
+  background: rgba(56, 189, 248, 0.22);
+}
+
+.water-pace-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.water-pace-expected {
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.water-pace-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: var(--accent-water);
+}
+
+.water-pace-card.is-behind .water-pace-badge {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+}
+
+.water-pace-card.is-ontrack .water-pace-badge {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
+/* ===== Hydration Pop-up Toast ===== */
+.water-toast[popover] {
+  position: fixed;
+  inset: auto 16px calc(var(--safe-bottom) + 16px) 16px;
+  margin: 0 auto;
+  width: min(390px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(56, 189, 248, 0.18);
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .water-toast[popover] {
+    transition: opacity 0.25s ease, transform 0.25s ease, display 0.25s ease;
+    transition-behavior: allow-discrete;
+  }
+}
+
+.water-toast[popover]:where(:popover-open, .\:popover-open) {
+  display: block;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .water-toast[popover]:where(:popover-open, .\:popover-open) {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@supports not selector(:popover-open) {
+  .water-toast[popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.water-toast-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.water-toast-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--accent-water);
+}
+
+.water-toast-close {
+  min-width: 32px;
+  min-height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.water-toast-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text-primary);
+}
+
+.water-toast-body {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.water-toast-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.water-toast-drink {
+  flex: 1;
+  min-block-size: 40px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent-water), var(--accent-water-deep));
+  color: white;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.water-toast-snooze {
+  min-block-size: 40px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.water-toast-snooze:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
 }
 
 /* ===== Responsive ===== */
